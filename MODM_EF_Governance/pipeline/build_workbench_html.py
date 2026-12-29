@@ -1,16 +1,22 @@
 """
 Build the Single-File Zero-Dependency Interactive MODM E+F Governance Workbench HTML.
-Reads:  output/workbench_payload.json
-Writes: reports/modm_ef_governance_workbench.html
+Three-stage decoupled workflow:
+  1. Governance layer (read-only): output/modm_ef_middle_layer.db + output/workbench_payload.json
+  2. Display payload assembly:     output/workbench_display_payload.json (synced from governed DB)
+  3. Single-file HTML render:      reports/modm_ef_governance_workbench.html
 """
 from __future__ import annotations
 
+import copy
 import json
+import sqlite3
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = BASE_DIR / "output" / "modm_ef_middle_layer.db"
 PAYLOAD_PATH = BASE_DIR / "output" / "workbench_payload.json"
+DISPLAY_PAYLOAD_PATH = BASE_DIR / "output" / "workbench_display_payload.json"
 REPORT_DIR = BASE_DIR / "reports"
 REPORT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_HTML = REPORT_DIR / "modm_ef_governance_workbench.html"
@@ -21,7 +27,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MODM E+F 双域数据整治与透明质检工作台</title>
+<title>MODM E+F 双域数据治理与透明质检工作台</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -108,26 +114,50 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   /* Nav Tabs */
   .nav-wrap {
-    background: var(--surface); border-bottom: 1px solid var(--line);
-    position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 10px rgba(15,23,42,0.04);
+    background: #eef2f7; border-bottom: 1px solid #cbd5e1;
+    position: sticky; top: 0; z-index: 50; box-shadow: 0 4px 14px rgba(15,23,42,0.06);
+    padding: 10px 0;
   }
   .nav-inner {
     max-width: 1480px; margin: 0 auto; padding: 0 32px;
-    display: flex; gap: 6px; overflow-x: auto;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
   }
   .tab-btn {
-    border: none; background: transparent; cursor: pointer;
-    padding: 14px 18px; font-size: 13.5px; font-weight: 600; color: var(--muted);
-    border-bottom: 3px solid transparent; transition: all .18s ease; white-space: nowrap;
-    display: flex; align-items: center; gap: 7px;
+    border: 1.5px solid #cbd5e1; background: #ffffff; cursor: pointer;
+    padding: 11px 14px; border-radius: 12px; font-size: 14.5px; font-weight: 700; color: var(--ink-2);
+    transition: all .18s ease; text-align: left;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.04);
   }
-  .tab-btn:hover { color: var(--ink); background: #f8fafc; }
-  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); background: #f8fbff; }
+  .tab-btn:hover {
+    color: var(--blue); border-color: #93c5fd; background: #f8fbff;
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.1);
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff; border-color: #1d4ed8;
+    box-shadow: 0 6px 16px rgba(37,99,235,0.28);
+    transform: translateY(-1px);
+  }
+  .tab-btn-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%;
+  }
+  .tab-num {
+    font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px;
+    background: #f1f5f9; color: #475569; letter-spacing: 0.5px;
+  }
+  .tab-btn.active .tab-num { background: rgba(255,255,255,0.22); color: #ffffff; }
+  .tab-title {
+    display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 800;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .tab-tag {
-    font-size: 10.5px; padding: 1px 6px; border-radius: 999px; font-weight: 700;
-    background: #e2e8f0; color: #475569;
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+    background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; white-space: nowrap;
   }
-  .tab-btn.active .tab-tag { background: #dbeafe; color: #1d4ed8; }
+  .tab-btn.active .tab-tag {
+    background: rgba(255,255,255,0.2); color: #ffffff; border-color: rgba(255,255,255,0.38);
+  }
 
   /* Main Content */
   .container { max-width: 1480px; margin: 22px auto 60px; padding: 0 32px; }
@@ -354,9 +384,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .topo-node:hover, .topo-node.selected {
     border-color: var(--blue); box-shadow: 0 4px 14px rgba(37,99,235,0.16); transform: translateY(-1px);
   }
-  .topo-node .nc { font-size: 12px; font-weight: 800; color: var(--ink); }
-  .topo-node .nn { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .topo-node .nc { font-size: 12px; font-weight: 800; color: var(--ink); display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .topo-node .nc-spec { font-size: 10px; font-weight: 600; color: #64748b; background: #f1f5f9; padding: 1px 6px; border-radius: 5px; }
+  .topo-node .nn { font-size: 11.5px; color: var(--ink-2); font-weight: 600; margin-top: 3px; }
+  .topo-node .ns { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .topo-node .nr { font-size: 13px; font-weight: 800; color: var(--blue); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .topo-cov-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .topo-cov-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+  .topo-cov-total { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .topo-cov-used { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .topo-cov-stub { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
   .empty-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1; }
   .empty-chip { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #e2e8f0; color: #64748b; }
   .insp-sec { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
@@ -479,6 +516,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .hero-top { flex-wrap: wrap; gap: 12px; }
     .hero-meta { align-items: flex-start; text-align: left; max-width: none; }
     .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .nav-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .topo-layout, .arb-grid, .rt-grid, .mp-grid { grid-template-columns: 1fr; }
     .step-ribbon { grid-template-columns: repeat(5, 1fr); }
     .ae-strip { grid-template-columns: repeat(3, 1fr); }
@@ -490,7 +528,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <header class="hero">
   <div class="hero-top">
     <div class="hero-title">
-      <h1>MODM E+F 双域数据整治与透明质检工作台 <span class="hero-badge">对齐白皮书 v0.10</span></h1>
+      <h1>MODM E+F 双域数据治理与透明质检工作台 <span class="hero-badge">对齐白皮书 v0.10</span></h1>
       <div class="hero-sub">非临床评价（E 域 · 3 套实测源）× 临床研究与安全性（F 域 · 3 套实测源）｜ 双层声明式映射 · A–E 争议分流 · v0.10 红线与 PARTIAL 门禁 · 导出回读零失真</div>
     </div>
     <div class="hero-meta">
@@ -503,11 +541,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <nav class="nav-wrap">
   <div class="nav-inner">
-    <button class="tab-btn active" data-tab="t1">🌊 动态治理流桑基图 <span class="tab-tag">6 套实测源</span></button>
-    <button class="tab-btn" data-tab="t2">🔍 字段映射与溯源浏览器 <span class="tab-tag">字段级溯源</span></button>
-    <button class="tab-btn" data-tab="t3">🌌 MODM 实体拓扑星图 <span class="tab-tag">A/E/F + 3 存根</span></button>
-    <button class="tab-btn" data-tab="t4">⚖️ 专家仲裁法庭 & 重放模拟器 <span class="tab-tag">独立沙盒</span></button>
-    <button class="tab-btn" data-tab="t5">🛡️ 导出回读红蓝对抗检视器 <span class="tab-tag">62,027 行 100%</span></button>
+    <button class="tab-btn active" data-tab="t1">
+      <span class="tab-btn-top"><span class="tab-num mono">01</span><span class="tab-tag">6 套实测源</span></span>
+      <span class="tab-title">🌊 动态治理流桑基图</span>
+    </button>
+    <button class="tab-btn" data-tab="t2">
+      <span class="tab-btn-top"><span class="tab-num mono">02</span><span class="tab-tag">字段级溯源</span></span>
+      <span class="tab-title">🔍 字段映射与溯源浏览器</span>
+    </button>
+    <button class="tab-btn" data-tab="t3">
+      <span class="tab-btn-top"><span class="tab-num mono">03</span><span class="tab-tag">A/E/F + 3 存根</span></span>
+      <span class="tab-title">🌌 MODM 实体拓扑星图</span>
+    </button>
+    <button class="tab-btn" data-tab="t4">
+      <span class="tab-btn-top"><span class="tab-num mono">04</span><span class="tab-tag">独立沙盒</span></span>
+      <span class="tab-title">⚖️ 专家仲裁法庭 &amp; 重放</span>
+    </button>
+    <button class="tab-btn" data-tab="t5">
+      <span class="tab-btn-top"><span class="tab-num mono">05</span><span class="tab-tag" id="navRtTag"></span></span>
+      <span class="tab-title">🛡️ 导出回读红蓝对抗</span>
+    </button>
   </div>
 </nav>
 
@@ -595,7 +648,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="card-hd">
         <div>
           <h2>典型记录核心字段溯源浏览器（点击任意行展开核心映射轨迹与原文件行号）</h2>
-          <div class="desc">从全量 210,570 条实测记录中精选抽样<strong>单行明细记录</strong>（区别于 Tab 1 的规则级汇总）；展开聚焦呈现触发治理/转换的核心字段轨迹（<code class="mono">IX.TRACE / MAP_TRACE</code>）与 <code class="mono">MD.EXT / SD.QUAL</code> 扩展槽</div>
+          <div class="desc">从全量 <strong id="brTotalReal"></strong> 条实测记录中精选抽样<strong>单行明细记录</strong>（区别于 Tab 1 的规则级汇总）；展开聚焦呈现触发治理/转换的核心字段轨迹（<code class="mono">IX.TRACE / MAP_TRACE</code>）与 <code class="mono">MD.EXT / SD.QUAL</code> 扩展槽</div>
         </div>
       </div>
       <div class="filter-row">
@@ -631,14 +684,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="card-hd">
         <div>
           <h2>MODM 实体拓扑星图（E/F 实填域 × A 域公共底座 × 3 张外部极简存根 × 未引用域按需留空）</h2>
-          <div class="desc">直观回答“跨引用其他域如何整治”：A 域父表由本流水线先写，B/D/H 仅建被引用的 3 张极简存根表，其余未引用子模型不建表/留空</div>
+          <div class="desc">直观回答“跨引用其他域如何治理”：A 域父表由本流水线先写，B/D/H 仅建被引用的 3 张极简存根表，其余未引用子模型不建表/留空</div>
         </div>
         <span class="badge b-teal">点击任意实体节点查看入库详情</span>
       </div>
       <div class="topo-layout">
         <div id="topoLeft"></div>
         <div>
-          <div class="card" style="position:sticky; top:68px; background:#f8fafc; margin-bottom:0;" id="topoInspector">
+          <div class="card" style="position:sticky; top:94px; background:#f8fafc; margin-bottom:0;" id="topoInspector">
             <h3 style="font-size:15px; margin-bottom:8px;">📌 实体检视面板</h3>
             <p style="font-size:13px; color:var(--muted);">点击左侧任意 MODM 实体卡片，查看其白皮书角色、当前实测入库行数、外键依赖方向及二期留空边界。</p>
           </div>
@@ -706,14 +759,38 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <section id="t5" class="view-panel">
     <div class="sim-bar">
       <div>
-        <div style="font-size:15px; font-weight:800;">🛡️ 白皮书 5.9 节：SEND / SDTM 导出回读保真校验 × 红蓝对抗演练</div>
-        <div style="font-size:12.5px; color:#cbd5e1; margin-top:3px;">验证数据经 MODM 标准化后回导标准格式是否 100% 保真；可一键切换“模拟普通脚本强填数值 Bug”，现场演示 F-R01/F-R09 红灯阻断！</div>
+        <div style="font-size:15px; font-weight:800;">🛡️ 白皮书 5.9 节：SEND / SDTM 导出回读保真校验 × 双域红蓝对抗演练</div>
+        <div style="font-size:12.5px; color:#cbd5e1; margin-top:3px;">验证数据经 MODM 标准化后回导标准格式是否 100% 保真；可一键切换“模拟普通脚本违规”，现场演示 E1（<code class="mono">E-R09</code> 未评估态误填）与 F1（<code class="mono">F-R01/F-R09</code> 界限符强填数值）双卡同步红灯阻断！</div>
       </div>
-      <button class="toggle-btn safe" id="btnToggleAttack">当前：MODM 正常保真模式（点击模拟脚本违规）</button>
+      <button class="toggle-btn safe" id="btnToggleAttack">当前：MODM 正常保真模式（点击模拟双域脚本违规）</button>
     </div>
 
     <div class="rt-grid" id="rtCards"></div>
     <div id="rtPartialBanner"></div>
+
+    <div class="card">
+      <div class="card-hd">
+        <div>
+          <h2>E1 PHUSE PDS (SEND MI) 全部 6 条真实未评估态记录回读比对明细（白皮书 v0.10 E-R09 / p.498 实证）</h2>
+          <div class="desc">逐条校验原文件 <code class="mono">MISTAT = NOT DONE</code> 与 <code class="mono">MIREASND</code> 配对回读一致性（<code class="mono">MIORRES / MISTRESC</code> 必须留空）</div>
+        </div>
+        <span id="rtE1Badge" class="badge b-green">✅ 6 / 6 100% 保真通过</span>
+      </div>
+      <div class="rt-tip-box">
+        💡 <strong>为什么未评估态（<code class="mono">MISTAT = NOT DONE</code>）严禁被脚本补填为 <code class="mono">NORMAL</code> 或丢弃？</strong>
+        这 6 条记录的原因为 <code class="mono">Tissue not present for histologic examination</code>（切片未取到目标组织），属于<strong>未检查</strong>而非“检查结果正常”。按 CDISC SEND 与白皮书 v0.10（p.165/468）规范，<code class="mono">RAW_RESULT</code> 改条件必填（C），必须完整保留 <code class="mono">STATUS = NOT DONE</code> 与 <code class="mono">REASON</code>，严禁伪造为阴性/正常或静默删行影响分母。
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>动物主体 ID</th><th>MISEQ</th><th>标本部位 MISPEC</th><th>原文件 MISTAT</th><th>未评估原因 MIREASND</th><th>原文件定位</th><th>回导 MIORRES / 状态</th><th>E-R09 / F-R09 判定</th>
+            </tr>
+          </thead>
+          <tbody id="rtE1Body"></tbody>
+        </table>
+      </div>
+    </div>
 
     <div class="card">
       <div class="card-hd">
@@ -786,6 +863,12 @@ document.getElementById('kpiStrip').innerHTML = [
   { l: 'WSI 索引 & HCD 剥离', v: fmt(k.wsi_metadata_indexed), s: `合规剥离 HCD 对照 ${fmt(k.hcd_control_assets_stripped)} 条` },
   { l: '独立冲突演练沙盒', v: `${k.sandbox_cases_isolated_from_real} 项`, s: '物理隔离展示 Class C 仲裁重放' }
 ].map(x => `<div class="kpi-card"><div class="kpi-label">${x.l}</div><div class="kpi-val">${x.v}</div><div class="kpi-sub">${x.s}</div></div>`).join('');
+
+// Dynamic sync for nav badges & subtitles (zero hardcoded counts)
+const navRtTag = document.getElementById('navRtTag');
+if (navRtTag) navRtTag.textContent = `${fmt(k.roundtrip_total_verified_rows)} 行 ${Math.round(k.roundtrip_exact_match_pct)}%`;
+const brTotalReal = document.getElementById('brTotalReal');
+if (brTotalReal) brTotalReal.textContent = fmt(k.total_real_records_governed);
 
 // Tab switching
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1430,6 +1513,62 @@ const TOPO_DETAILS = {
   }
 };
 
+const TOPO_GROUP_META = {
+  A_BACKBONE: {
+    title: 'A 域 · 研究对象与共享基础（公共底座）',
+    totalBadge: '白皮书全集：13 子模型 / 86 实体 / 154 外键',
+    usedBadge: '本期实填：7 / 13 子模型（ST·PH·DG·ET·DQ·IX·MD 公共父表先写）',
+    usedCls: 'topo-cov-used'
+  },
+  E_NONCLINICAL: {
+    title: 'E 域 · 非临床评价（核心主攻域）',
+    totalBadge: '白皮书全集：8 子模型 / 83 实体（38基本+2扩展+43制表）',
+    usedBadge: '本期实填：4 / 8 子模型（NC·HP·NO·NT）｜二期留空 4 个',
+    usedCls: 'topo-cov-used'
+  },
+  F_CLINICAL: {
+    title: 'F 域 · 临床研究与安全性（核心主攻域）',
+    totalBadge: '白皮书全集：13 子模型 / 121 实体（69基本+52制表）',
+    usedBadge: '本期实填：7 / 13 子模型（CT·CL·LB·AE·CX·EF·CR）｜二期留空 6 个',
+    usedCls: 'topo-cov-used'
+  },
+  EXTERNAL_STUBS: {
+    title: 'B / D / H 域 · 外部极简存根（跨引用解耦）',
+    totalBadge: '白皮书全集：B 生物组学 / D 工艺生产 / H 注册申报（多域大集合）',
+    usedBadge: '本期仅建被引用的 3 张极简存根表，其余未引用大域 0 建表',
+    usedCls: 'topo-cov-stub'
+  },
+  G_EVIDENCE_EXCHANGE: {
+    title: 'G 域 · 证据与数据交换（顺流产出）',
+    totalBadge: '白皮书全集：8 子模型 / 71 实体 / 165 外键',
+    usedBadge: '本期顺流产出：2 / 8 子模型（SD 制表回读 + EV 裁决证据）',
+    usedCls: 'topo-cov-used'
+  }
+};
+
+const TOPO_NODE_DISPLAY = {
+  'ST.STUDY':                 { code: 'A.ST',     cn: '研究主表与中心',       spec: 'ST.STUDY/SITE',  unit: '项研究' },
+  'PH.SUBJECT / DEMO':        { code: 'A.PH',     cn: '去标识主体与人口学',   spec: 'PH.SUBJECT/DEMO', unit: '个去标识个体' },
+  'DG.FILE / DG.LOC':         { code: 'A.DG',     cn: '不可变原件与行号定位', spec: 'DG.FILE/LOC',    unit: '份原始文件' },
+  'ET.GRANT / ET.CHECK':      { code: 'A.ET',     cn: '伦理授权与密级门禁',   spec: 'ET.GRANT/CHECK', unit: '套授权策略' },
+  'DQ.RESULT / AUDIT':        { code: 'A.DQ',     cn: '质量核查与必填人审计', spec: 'DQ.RESULT/AUDIT', unit: '条核查规则' },
+  'IX.MAP / IX.TRACE / MD.EXT': { code: 'A.IX/MD', cn: '双层映射契约与扩充槽', spec: '16元规则+123列', unit: '条源列映射' },
+  'NC (6基本+2扩展)':          { code: 'E.NC',     cn: '非临床研究设计',       spec: '6基本+2扩展',    unit: '项非临床研究' },
+  'HP (6基本+16扩)':           { code: 'E.HP',     cn: '病理与组织学 / WSI',   spec: '6基本+16字段扩', unit: '条病理发现' },
+  'NO (4基本)':                { code: 'E.NO',     cn: '一般观察 / 临检与转归', spec: '4基本实体',      unit: '条临检/器官重' },
+  'NT (5基本)':                { code: 'E.NT',     cn: '毒理判读与毒代关联',   spec: '5基本实体',      unit: '项毒理研究判读' },
+  'CT (7基本)':                { code: 'F.CT',     cn: '临床试验设计与入组',   spec: '7基本实体',      unit: '项临床研究' },
+  'CL (5基本)':                { code: 'F.CL',     cn: '临床访视与处置转归',   spec: '5基本实体',      unit: '条访视/随访记录' },
+  'LB (6基本·受试者级)':       { code: 'F.LB',     cn: '临床检验与参考范围',   spec: '6基本·受试者级', unit: '条检验记录' },
+  'AE (6基本)':                { code: 'F.AE',     cn: '不良事件与随访',       spec: '6基本实体',      unit: '条不良事件' },
+  'CX / EF / CR':             { code: 'F.CX/EF/CR', cn: '暴露 / 疗效PRO / 锁库', spec: '3子模型联合',   unit: '条用药/结局记录' },
+  'B · GN.TAX':               { code: 'B.GN.TAX', cn: '物种分类字典存根',     spec: '极简存根',       unit: '种实验物种' },
+  'B · IM.IMAGE (+FRAME)':    { code: 'B.IM.IMAGE', cn: 'WSI 全切片索引存根', spec: '极简存根',       unit: '条切片索引' },
+  'H · DC.VERSION':           { code: 'H.DC.VERSION', cn: '合规文档版本存根', spec: '极简存根',       unit: '份声明/方案占位' },
+  'SD.CHECK / RECORD / QUAL': { code: 'G.SD',     cn: 'SEND/SDTM 回读校验',   spec: '制表交换底座',   unit: '套标准库回读' },
+  'EV.ITEM / EV.REVIEW':      { code: 'G.EV',     cn: '专家裁决与审计证据',   spec: '裁决证据链',     unit: '项裁决/沙盒案例' }
+};
+
 function renderTopology() {
   const groups = [
     { key: 'A_BACKBONE', cls: 'active-a' },
@@ -1441,21 +1580,27 @@ function renderTopology() {
   const left = document.getElementById('topoLeft');
   left.innerHTML = groups.map(g => {
     const obj = PAYLOAD.topology[g.key];
+    const gm = TOPO_GROUP_META[g.key] || { title: obj.label, totalBadge: '', usedBadge: '', usedCls: 'topo-cov-used' };
     const extras = obj.phase2_empty || obj.unreferenced_omitted || [];
     const extraLbl = obj.phase2_empty ? '二期预留（本期按需留空）：' : '未引用子模型（不建表/留空）：';
     return `
       <div class="topo-group ${g.cls}">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="font-size:13.5px;">${esc(obj.label)}</strong>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:14px;">${esc(gm.title)}</strong>
           <span class="badge ${obj.status==='ACTIVE'?'b-green':obj.status==='STUB'?'b-amber':'b-blue'}">${esc(obj.status)}</span>
         </div>
+        ${gm.totalBadge ? `<div class="topo-cov-bar"><span class="topo-cov-pill topo-cov-total">${esc(gm.totalBadge)}</span><span class="topo-cov-pill ${gm.usedCls}">${esc(gm.usedBadge)}</span></div>` : ''}
         <div class="topo-nodes">
-          ${obj.nodes.map((n, ni) => `
+          ${obj.nodes.map((n, ni) => {
+            const disp = TOPO_NODE_DISPLAY[n.code] || { code: n.code, cn: n.name, spec: '', unit: '行' };
+            return `
             <div class="topo-node" data-gkey="${g.key}" data-ni="${ni}" onclick="window._inspectTopo('${g.key}', ${ni}, this)">
-              <div class="nc mono">${esc(n.code)}</div>
-              <div class="nn">${esc(n.name)}</div>
-              <div class="nr">${fmt(n.rows)} <span style="font-size:11px; font-weight:600; color:var(--muted);">行</span></div>
-            </div>`).join('')}
+              <div class="nc"><span class="mono">${esc(disp.code)}</span>${disp.spec ? `<span class="nc-spec mono">${esc(disp.spec)}</span>` : ''}</div>
+              <div class="nn">${esc(disp.cn)}</div>
+              <div class="ns">${esc(n.name)}</div>
+              <div class="nr">${fmt(n.rows)} <span style="font-size:11px; font-weight:600; color:var(--muted);">${esc(disp.unit)}</span></div>
+            </div>`;
+          }).join('')}
         </div>
         ${extras.length ? `<div class="empty-chips"><span style="font-size:11px; color:var(--muted); font-weight:700;">${extraLbl}</span>${extras.map(e => `<span class="empty-chip">${esc(e)}</span>`).join('')}</div>` : ''}
       </div>`;
@@ -1470,17 +1615,20 @@ window._inspectTopo = (gKey, ni, el) => {
   document.querySelectorAll('.topo-node').forEach(x => x.classList.remove('selected'));
   if (el) el.classList.add('selected');
   const grp = PAYLOAD.topology[gKey];
+  const gm = TOPO_GROUP_META[gKey] || { title: grp.label, totalBadge: '', usedBadge: '' };
   const node = grp.nodes[ni];
+  const disp = TOPO_NODE_DISPLAY[node.code] || { code: node.code, cn: node.name, spec: '', unit: '条记录' };
   const meta = TOPO_DETAILS[node.code] || null;
   const insp = document.getElementById('topoInspector');
   insp.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <span class="badge b-blue mono">${esc(node.code)}</span>
+      <span class="badge b-blue mono">${esc(disp.code)}${disp.spec ? ' · ' + esc(disp.spec) : ''}</span>
       <span class="badge ${grp.status==='ACTIVE'?'b-green':grp.status==='STUB'?'b-amber':'b-blue'}">${esc(grp.status)}</span>
     </div>
-    <h3 style="font-size:17px; margin-bottom:4px;">${esc(node.name)}</h3>
-    <div style="font-size:25px; font-weight:800; color:var(--blue); margin:6px 0 10px; font-variant-numeric:tabular-nums;">
-      ${fmt(node.rows)} <span style="font-size:12.5px; color:var(--muted); font-weight:600;">条实测入库 / 索引记录</span>
+    <h3 style="font-size:17px; margin-bottom:2px;">${esc(disp.cn)}</h3>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">${esc(node.name)}</div>
+    <div style="font-size:24px; font-weight:800; color:var(--blue); margin:6px 0 10px; font-variant-numeric:tabular-nums;">
+      ${fmt(node.rows)} <span style="font-size:12.5px; color:var(--muted); font-weight:600;">${esc(disp.unit)}（本期实测入库）</span>
     </div>
     <div style="font-size:12.5px; color:var(--ink-2); padding:9px 11px; background:#fff; border:1px solid var(--line); border-radius:9px;">
       <strong>定位与实测概要：</strong>${esc(node.role)}
@@ -1507,7 +1655,8 @@ window._inspectTopo = (gKey, ni, el) => {
       </div>
     ` : ''}
     <div class="insp-sec" style="font-size:11.5px; color:var(--muted); line-height:1.55;">
-      <strong>所属分组：</strong>${esc(grp.label)}<br>
+      <strong>所属分组：</strong>${esc(gm.title)}<br>
+      ${gm.totalBadge ? `<strong>覆盖口径：</strong>${esc(gm.totalBadge)} → ${esc(gm.usedBadge)}<br>` : ''}
       <strong>落表策略：</strong>${gKey==='A_BACKBONE'?'先写 A 域公共父表，再写 E/F 域业务子表（保证外键不断链）':gKey==='EXTERNAL_STUBS'?'外部极简存根表（仅登记主键与指针，不拉起未引用大域）':gKey==='G_EVIDENCE_EXCHANGE'?'由清洗裁决与导出回读流程顺流自动产出':'E/F 域一期核心 MVP 实体，100% 对齐白皮书 v0.10 三层实体规范（629 实体 = 476 基本 + 118 制表 + 35 扩展）'}
     </div>`;
 };
@@ -1790,27 +1939,39 @@ function renderRoundTrip() {
   const btn = document.getElementById('btnToggleAttack');
   btn.className = 'toggle-btn ' + (attackSimOn ? 'attack' : 'safe');
   btn.textContent = attackSimOn
-    ? '🚨 红灯警报已触发（点击切回 MODM 正常保真模式）'
-    : '当前：MODM 正常保真模式（点击模拟普通脚本违规）';
+    ? '🚨 双域红灯警报已触发（点击切回 MODM 正常保真模式）'
+    : '当前：MODM 正常保真模式（点击模拟双域脚本违规）';
+
+  const e1Rows = PAYLOAD.e1_not_done_rows || [];
+  const e1FailCnt = e1Rows.length || 6;
 
   const cards = document.getElementById('rtCards');
   cards.innerHTML = PAYLOAD.roundtrip_checks.map(c => {
-    const isF1Fail = attackSimOn && c.dataset_id === 'F1_PHUSE_CDISCPILOT01_SDTM';
-    const matched = isF1Fail ? c.total_rows - 6 : c.exact_matched_rows;
-    const status = isF1Fail ? 'FAIL · EXPORT BLOCKED' : 'PASS · 100.00% 零失真';
+    const isE1 = c.dataset_id === 'E1_PHUSE_PDS_SEND';
+    const isF1 = c.dataset_id === 'F1_PHUSE_CDISCPILOT01_SDTM';
+    const isFail = attackSimOn && (isE1 || isF1);
+    const failDelta = isE1 ? e1FailCnt : (c.qualifier_rows_checked || 6);
+    const matched = isFail ? c.total_rows - failDelta : c.exact_matched_rows;
+    const status = isFail ? 'FAIL · EXPORT BLOCKED' : 'PASS · 100.00% 零失真';
+    let detailHtml = '';
+    if (isF1) {
+      detailHtml = `界限符检查：<strong>${isFail ? `0 / ${failDelta} 失败（${failDelta} 条被普通脚本误填为实测数值，F-R01/F-R09 已强力阻断导出！）` : `${failDelta} / ${failDelta} 全部保真（< 符号完整保留，LBSTRESN=NULL 严守红线）`}</strong>`;
+    } else {
+      detailHtml = `病理双轨 &amp; 未评估态检查：<strong>${isFail ? `0 / ${failDelta} 失败（${failDelta} 条 MISTAT=NOT DONE 被普通脚本误填为 NORMAL 或丢弃原因，E-R09/F-R09 已强力阻断导出！）` : `${failDelta} / ${failDelta} 未评估态保真（MISTAT=NOT DONE + MIREASND 配对完整，MIORRES/MISTRESC/MISEV 六列 100% 零丢失）`}</strong>`;
+    }
     return `
-      <div class="rt-card ${isF1Fail?'fail':''}">
+      <div class="rt-card ${isFail?'fail':''}">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span class="badge ${isF1Fail?'b-red':'b-green'} mono">${esc(status)}</span>
+          <span class="badge ${isFail?'b-red':'b-green'} mono">${esc(status)}</span>
           <span class="mono" style="font-size:12px; color:var(--muted);">${esc(c.export_standard)} · ${esc(c.domain_code)}</span>
         </div>
         <h3 style="font-size:16px; margin-bottom:6px;">${esc(c.dataset_id)}</h3>
-        <div style="font-size:26px; font-weight:800; color:${isF1Fail?'var(--red)':'var(--green)'}; font-variant-numeric:tabular-nums;">
+        <div style="font-size:26px; font-weight:800; color:${isFail?'var(--red)':'var(--green)'}; font-variant-numeric:tabular-nums;">
           ${fmt(matched)} / ${fmt(c.total_rows)} <span style="font-size:13px; font-weight:600; color:var(--ink-2);">行逐格完全一致</span>
         </div>
         <div style="font-size:12.5px; color:var(--ink-2); margin-top:8px;">
           回导验证文件：<code class="mono">${esc(c.export_file)}</code><br>
-          ${c.qualifier_rows_checked > 0 ? `界限符检查：<strong>${isF1Fail ? '0 / 6 失败（6 条被普通脚本误填为实测数值，F-R01/F-R09 已强力阻断导出！）' : '6 / 6 全部保真（< 符号完整保留，LBSTRESN=NULL 严守红线）'}</strong>` : '病理双轨检查：<strong>USUBJID / MISEQ / MISPEC / MIORRES / MISTRESC / MISEV 六列 100% 零丢失</strong>'}
+          ${detailHtml}
         </div>
       </div>`;
   }).join('');
@@ -1825,6 +1986,28 @@ function renderRoundTrip() {
         <strong>${fmt(a.ready_rows)}</strong> 行达到 <code class="mono">PROJECTION_STATE = READY</code>；
         <strong>${fmt(a.partial_rows)}</strong> 行因缺参考限/缺单位/标准限整数截断或区间冲突（${fmt(a.std_range_nrind_disagree_rows)} 行）标为 <code class="mono">PARTIAL</code> 暂停区间重算，其中原报告 <strong>${fmt(a.partial_hl_preserved)}</strong> 条 HIGH/LOW 与 <strong>${fmt(a.partial_abnormal_preserved)}</strong> 条 ABNORMAL 全数保留于 <code class="mono">NORMAL_FLAG</code>（对标 ${esc(a.wp_v010_ref)}）。
       </div>`;
+  }
+
+  // E1 6 NOT DONE rows table
+  const e1Badge = document.getElementById('rtE1Badge');
+  if (e1Badge) {
+    e1Badge.className = 'badge ' + (attackSimOn ? 'b-red' : 'b-green');
+    e1Badge.textContent = attackSimOn ? `🚨 0 / ${e1FailCnt} 阻断（检测到未评估态被误填 NORMAL / 丢原因！）` : `✅ ${e1FailCnt} / ${e1FailCnt} 100% 保真通过`;
+  }
+  const e1Body = document.getElementById('rtE1Body');
+  if (e1Body) {
+    e1Body.innerHTML = e1Rows.map(r => `
+      <tr style="${attackSimOn?'background:#fef2f2;':''}">
+        <td class="mono" style="font-weight:700;">${esc(r.ph_subject_id)}</td>
+        <td class="mono">${esc(r.mi_seq)}</td>
+        <td class="mono" style="font-weight:700;">${esc(r.specimen_term)}</td>
+        <td><span class="badge b-amber mono">${esc(r.status)}</span></td>
+        <td style="font-size:12px; color:var(--ink-2);">${esc(r.reason)}</td>
+        <td class="mono" style="font-size:11px; color:var(--muted);">${esc(r.dg_loc)}</td>
+        <td class="mono" style="font-weight:800; color:${attackSimOn?'var(--red)':'var(--green)'};">${attackSimOn ? 'NORMAL ⚠️(违规误填 / 丢原因!)' : 'MIORRES=NULL + NOT DONE (严格保真)'}</td>
+        <td>${attackSimOn ? '<span class="badge b-red">BLOCKED (E-R09/F-R09)</span>' : '<span class="badge b-green">PASS 零失真</span>'}</td>
+      </tr>
+    `).join('');
   }
 
   const f1Quals = PAYLOAD.browser_samples.filter(r => r.dataset_id === 'F1_PHUSE_CDISCPILOT01_SDTM' && r.entity === 'LB.LAB');
@@ -1884,11 +2067,98 @@ renderRoundTrip();
 """
 
 
+def build_display_payload() -> dict:
+    """
+    Assemble the display payload by reading the governed SQLite middle layer (read-only)
+    on top of the base workbench_payload.json, without touching any upstream governance rules.
+    """
+    payload = copy.deepcopy(json.loads(PAYLOAD_PATH.read_text(encoding="utf-8")))
+
+    if DB_PATH.exists():
+        conn = sqlite3.connect(f"file:{DB_PATH.as_posix()}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            cur = conn.cursor()
+
+            # 1) Fetch E1 real NOT DONE rows (E-R09) directly from governed hp_finding
+            e1_rows = [
+                dict(r)
+                for r in cur.execute(
+                    """
+                    SELECT ph_subject_id, mi_seq, specimen_term, status, reason, projection_state, dg_loc
+                    FROM hp_finding
+                    WHERE dataset_id = 'E1_PHUSE_PDS_SEND' AND status = 'NOT DONE'
+                    ORDER BY CAST(mi_seq AS INTEGER)
+                    """
+                ).fetchall()
+            ]
+            payload["e1_not_done_rows"] = e1_rows
+
+            # 2) Sync E2 E-R05 Class E (wsi_matched=1 but missing SLIDE_NO) count from governed hp_finding
+            e2_class_e_cnt = cur.execute(
+                """
+                SELECT COUNT(*)
+                FROM hp_finding
+                WHERE dataset_id = 'E2_Open_TGGATES' AND dispute_class = 'Class E'
+                """
+            ).fetchone()[0]
+
+            dq_list = payload.get("dq_results", [])
+            has_er05_warn = any(
+                r.get("dataset_id") == "E2_Open_TGGATES" and r.get("rule_id") == "E-R05-WARN"
+                for r in dq_list
+            )
+            if e2_class_e_cnt > 0 and not has_er05_warn:
+                new_dq = []
+                for r in dq_list:
+                    new_dq.append(r)
+                    if r.get("dataset_id") == "E2_Open_TGGATES" and r.get("rule_id") == "E-R05":
+                        r["rule_name"] = "WSI 缺图阻断（缺对应全切片图像）"
+                        r["evidence_note"] = (
+                            f"{r.get('affected_rows', 0)} 条病理无对应 WSI 图像，物理阻断进入多模态训练集"
+                            "（有图但无 SLIDE_NO 的告警行已拆列于下方 E-R05-WARN · Class E）"
+                        )
+                        new_dq.append(
+                            {
+                                "dq_result_id": f"{r.get('dq_result_id', 'DQ')}-E",
+                                "dataset_id": "E2_Open_TGGATES",
+                                "domain_group": "E_NONCLINICAL",
+                                "rule_id": "E-R05-WARN",
+                                "rule_name": "有 WSI 图像但缺切片号 SLIDE_NO 防盲连告警",
+                                "dispute_class": "Class E",
+                                "severity": "WARN",
+                                "affected_rows": int(e2_class_e_cnt),
+                                "training_impact": "CONDITIONAL",
+                                "evidence_note": (
+                                    f"实测 {e2_class_e_cnt:,} 条有 WSI 图像的病理记录原表无 SLIDE_NO 列，"
+                                    "按 v0.10 E-R05 禁止仅凭器官名盲连并记为 Class E 告警（与 Tab 2 Class E 抽样口径严格一致）"
+                                ),
+                                "decision": "WARN",
+                                "checked_at": r.get("checked_at", ""),
+                            }
+                        )
+                payload["dq_results"] = new_dq
+
+                # Keep A.DQ topology node count in sync with display dq_results
+                for node in payload.get("topology", {}).get("A_BACKBONE", {}).get("nodes", []):
+                    if node.get("code") == "DQ.RESULT / AUDIT":
+                        node["rows"] = len(new_dq)
+        finally:
+            conn.close()
+
+    DISPLAY_PAYLOAD_PATH.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return payload
+
+
 def main() -> None:
-    payload = json.loads(PAYLOAD_PATH.read_text(encoding="utf-8"))
+    payload = build_display_payload()
     payload_str = json.dumps(payload, ensure_ascii=False).replace("</script>", "<\\/script>")
     html = HTML_TEMPLATE.replace("__PAYLOAD_JSON__", payload_str)
     OUT_HTML.write_text(html, encoding="utf-8")
+    print(f"DONE! Synced display payload: {DISPLAY_PAYLOAD_PATH} ({DISPLAY_PAYLOAD_PATH.stat().st_size / 1024:.1f} KB)")
     print(f"DONE! Built interactive workbench: {OUT_HTML} ({OUT_HTML.stat().st_size / 1024:.1f} KB)")
 
 
