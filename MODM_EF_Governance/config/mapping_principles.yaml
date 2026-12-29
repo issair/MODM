@@ -1,0 +1,208 @@
+# MODM E+F Universal Mapping Principles (Meta-Rule Layer)
+# Aligned with MODM Whitepaper v0.10 (Ch.2, Ch.3.5, Ch.5.7-5.9, Ch.7, Appendix E/F/H)
+# Purpose: Schema-agnostic, column-name-independent governance principles that ANY AI agent
+#          or human data engineer can read and generalize to brand-new nonclinical/clinical datasets.
+# Companion file: config/field_mappings.yaml (dataset-specific concrete column -> MODM field bindings).
+
+schema_version: "modm-v0.10-mapping-principles-v1.0"
+whitepaper_version: "MODM v0.10"
+whitepaper_ref: "Ch.2 (p.5-13), Ch.3.5 (p.18), Ch.5.7-5.9 (p.31-33), Ch.7 (p.37-38), Appendix E/F/H (p.258-498)"
+
+# Formal v0.10 controlled vocabularies referenced by IX.TRACE (p.457) and projection guards (p.467-468)
+controlled_vocabularies:
+  ix_trace_operation:
+    - code: "RETAIN"
+      meaning: "原文无损直留（不改写字符与精度）"
+    - code: "PARSE"
+      meaning: "结构化拆解或合并（如界限符拆分、多列拼主键、部分日期识别）"
+    - code: "MAP"
+      meaning: "受控术语双轨映射或标准单位换算（必须保留原值与词表版本）"
+    - code: "DERIVE"
+      meaning: "受控规则派生或门禁判定（如对照组正交标、PROJECTION_STATE 判定）"
+  ix_trace_loss_kind:
+    - code: "EXACT"
+      meaning: "100% 可逆保真，导出回读可逐格复原"
+    - code: "CONDITIONAL"
+      meaning: "需结合研究/词表/上下文或伴随制表层（SD.RECORD/C_*/N_*）方可完整还原"
+    - code: "LOSSY"
+      meaning: "多对一归并或单向摘要，导出时严禁反向臆推细分原值"
+  projection_state:
+    - code: "READY"
+      meaning: "满足专业分析全部条件，可直接进入合规分析/训练视图"
+    - code: "PARTIAL"
+      meaning: "原样回读保真，但参考限精度或未评估原因待核，暂停区间重算与高阶判读"
+
+principles:
+  - id: "MP-01"
+    name: "A 域父表先行与去标识主体锚定"
+    applies_to: ["A", "E", "F"]
+    ix_trace_op: "RETAIN"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.3.3 (p.16), Appendix H ST.STUDY/PH.SUBJECT (p.465)"
+    rule: >
+      任何非临床（E 域）或临床（F 域）事实记录入库前，必须先写入 A 域共享父表
+      （ST.STUDY、OR.SITE、PH.SUBJECT、DG.FILE）。来源研究号写入 ST.STUDY.STUDYID，
+      去标识受试者/动物号写入 PH.SUBJECT.USUBJID（严格保留前导零），严禁在事实表中留存直接个人 PII。
+
+  - id: "MP-02"
+    name: "无单一主体键时的复合拼装与多主体作用域隔离"
+    applies_to: ["A", "E", "F", "G"]
+    ix_trace_op: "PARSE"
+    loss_kind: "CONDITIONAL"
+    whitepaper_ref: "v0.10 Appendix H SD.PARTY (p.472), p.496"
+    rule: >
+      当扁平源表缺少全局唯一受试者/动物编号时，按研究内稳定层级列（如实验号+组别+个体号，或中心号+行序）
+      确定性拼装去标识主键。同研究内若并存个体（USUBJID）、动物池（POOLID）、胎仔（FETUSID）、
+      器械（SPDEVID）或关联人员（APID），必须经 SD.PARTY(KIND + EXTERNAL_ID + SCOPE_KEY) 隔离作用域；
+      合池结果指向池对象，严禁摊派虚构个体记录。
+
+  - id: "MP-03"
+    name: "域内序号与原文件物理行号严格分轨（R01–R03）"
+    applies_to: ["A", "E", "F", "G"]
+    ix_trace_op: "RETAIN"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.2.4 (p.8), Ch.5.7-5.8 (p.31-32), Appendix H p.452-454"
+    rule: >
+      来源域内序号（如 MISEQ、LBSEQ）必须存入专业实体对应序号字段（HP.FINDING.MISEQ / LB.LAB.LBSEQ），
+      原文件物理行号独立存入 SD.RECORD.ROW_NUMBER 与 DG.LOC.ROW_LOCATOR，二者严禁混替。
+      单条记录同时携带全局业务路径（Composite Path）与原件定位锚点。
+
+  - id: "MP-04"
+    name: "制表保真层与专业语义层双轨投影"
+    applies_to: ["E", "F", "G"]
+    ix_trace_op: "MAP"
+    loss_kind: "CONDITIONAL"
+    whitepaper_ref: "v0.10 Ch.5.9 (p.33), Appendix E/F (p.258/379), p.495"
+    rule: >
+      遵循 v0.10 三层目录：CDISC 制表变量由制表层（SD.RECORD / SD.CELL / C_* / N_*）保障 100% 原样回读，
+      核心业务事实按明确条件投影至专业实体（HP.FINDING / LB.LAB / AT.OBS 等）支撑跨研究分析。
+      专业属性不能独自还原来源记录，逐值映射过程统一登记于 IX.TRACE。
+
+  - id: "MP-05"
+    name: "原始文本无损留存与受控术语双轨映射"
+    applies_to: ["A", "E", "F"]
+    ix_trace_op: "MAP"
+    loss_kind: "CONDITIONAL"
+    whitepaper_ref: "v0.10 Ch.5.7 (p.31), Ch.7.1 (p.37), Appendix H HP.FINDING/AE.CODE (p.468/484)"
+    rule: >
+      原始自由文本描述（如病理病变原文、不良事件原文、检测项原名）必须全文无损存入 RAW_RESULT / 原文字段，
+      严禁截断修饰语（部位、范围、级别）；编码后的标准词另存 STD_RESULT / PREFERRED_TERM / PT_CODE，
+      并绑定受控词表版本（TM.LIST / DICT_VER）。
+
+  - id: "MP-06"
+    name: "原值原单位与换算标准态双轨保真"
+    applies_to: ["E", "F"]
+    ix_trace_op: "MAP"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.5.8 (p.32), Appendix H LB.LAB/AT.OBS (p.467/474)"
+    rule: >
+      发生计量单位换算时，必须同时保留原始值/原始单位（RAW_RESULT / RAW_UNIT）与换算后标准值/标准单位
+      （STD_CHAR / STD_NUM / STD_UNIT），并在扩展凭据中保留换算因子；严禁仅保留换算结果而覆盖原文。
+
+  - id: "MP-07"
+    name: "双尺度界限符拆分与 STD_NUM = NULL 铁律"
+    applies_to: ["E", "F"]
+    ix_trace_op: "PARSE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.2.4 (p.8), Ch.5.8 (p.32), Appendix H LB.LAB/AT.OBS (p.467/474)"
+    rule: >
+      当检测结果含比较界限符（<、<=、>、>=）时，原尺度必须拆分为 QUALIFIER（枚举 LT/LE/EQ/GE/GT）
+      与 BOUND_VALUE，标准尺度独立拆分为 STD_QUALIFIER 与 STD_BOUND；同时强制保持 STD_NUM = NULL，
+      严禁把界限阈值强填为确切实测数值。导出回读发现丢失比较符或空值变数值即判红阻断。
+
+  - id: "MP-08"
+    name: "参考区间五要素校验与 PROJECTION_STATE = PARTIAL 暂停判读"
+    applies_to: ["F"]
+    ix_trace_op: "DERIVE"
+    loss_kind: "CONDITIONAL"
+    whitepaper_ref: "v0.10 Ch.2.9 (p.13), Ch.5.9 (p.33), Appendix H LB.LAB/LB.RANGE (p.467/493), p.497-498"
+    rule: >
+      关联 LB.RANGE 须核验五要素：检测项目 + 原始/标准单位 + 适用人群（STRATUM）+ 检测场地（OR.SITE）+
+      生效期（VALID_FROM~VALID_TO 不重叠）。若记录缺参考限、缺单位、标准限因舍入截断损失精度或与原报告高低标冲突，
+      必须将 PROJECTION_STATE 标为 PARTIAL 暂停区间重算判读，同时原样保留原报告 NORMAL_FLAG（严禁擦除或反向推定）。
+
+  - id: "MP-09"
+    name: "不完整日期原文保真，严禁静默填补"
+    applies_to: ["E", "F"]
+    ix_trace_op: "RETAIN"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.5.8 (p.32), Appendix H HP.FINDING/LB.LAB/AE.EVENT (p.467-468/484)"
+    rule: >
+      遇到 ISO 8601 部分日期（如 YYYY 或 YYYY-MM）或低精度时间文本时，仅保存原文至 *_TEXT 字段
+      （如 COLLECTION_TEXT、OBS_DATE_TEXT、START_TEXT、END_TEXT）并标注日期精度为 PARTIAL，
+      严禁程序静默补齐 -01 或伪造时分秒。
+
+  - id: "MP-10"
+    name: "未检/未评估与缺失原因精细分型（禁默认记零）"
+    applies_to: ["E", "F", "G"]
+    ix_trace_op: "PARSE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 HP p.165, EF p.182, Appendix H SD.CELL/HP.FINDING/LB.LAB (p.454/467-468)"
+    rule: >
+      在 SD.CELL 层严格区分 MISSING_KIND（缺列、空串、未测）与 MISSING_TAG；在专业层遇到未检/未评估/缺答时，
+      配对登记 STATUS + REASON（并保留原表缺失原因码如 C=无法评估、U=未知、NA），严禁默认记 0 凑总分或静默删除；
+      非临床病理若无评估结果且缺未评估原因，触发 Class D 阻断或置 PROJECTION_STATE = PARTIAL。
+
+  - id: "MP-11"
+    name: "检验异常与不良事件物理隔离及 AE 五层解耦"
+    applies_to: ["F"]
+    ix_trace_op: "DERIVE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.5.8 (p.32), AE p.180, Appendix H AE.SERIOUS/AE.EVENT/AE.CODE (p.465/484)"
+    rule: >
+      实验室检验高低标或医院 abnormal 标记只能保存在 LB.LAB.NORMAL_FLAG，严禁在无临床事件报告依据时自动升格计为 AE.EVENT。
+      不良事件严格按五层分表：原文（AE.EVENT）、编码版次（AE.CODE.PREFERRED_TERM/PT_CODE）、程度（SEVERITY）、
+      严重性依据（AE.SERIOUS.SERIOUS_FLAG）与因果评价（AE.CAUSE）。
+
+  - id: "MP-12"
+    name: "访视键与受试者粒度解耦（VISITNUM 禁作主键）"
+    applies_to: ["F"]
+    ix_trace_op: "PARSE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 CL p.174, LB p.177, Appendix H LB.LAB/CR.CASE (p.467/483)"
+    rule: >
+      临床访视严禁以 VISITNUM 作唯一主键，计划外/小数访视独立分配 CL_VISIT_ID 并标 UNSCHEDULED（CT_VISIT_ID 置空）。
+      遵循 v0.10 新规，LB.LAB 粒度锚定至受试者（PH_SUBJECT_ID 必填），CL_VISIT_ID 放宽为 0..1，天然兼容无计划访视的 RWE 病历流水。
+
+  - id: "MP-13"
+    name: "病理三层解耦、分级锁版与 WSI 影像防盲连"
+    applies_to: ["B", "E"]
+    ix_trace_op: "DERIVE"
+    loss_kind: "CONDITIONAL"
+    whitepaper_ref: "v0.10 Ch.5.7 (p.31), HP p.164-165, Appendix H IM.FRAME/IM.ANNOTATION/HP.READ/HP.FINAL (p.464-465/468/493)"
+    rule: >
+      病理发现（HP.FINDING）、逐人阅片（HP.READ 必填 OPINION_TEXT + READ_AT）与终裁（HP.FINAL 必填 OR_PERSON_ID + FINAL_TEXT + FINAL_AT）
+      严格分表，重复阅片不增动物分母；缺原始分级严禁从终裁倒填，且必须锁定 SEVERITY_VERSION；
+      缺切片编号 SLIDE_NO 时严禁仅凭组织名盲连 WSI 图像，多分辨率读图另由 IM.FRAME 与 IM.ANNOTATION 区分人工与算法标记。
+
+  - id: "MP-14"
+    name: "对照组业务属性与质检门禁正交解耦（HCD 安全剥离）"
+    applies_to: ["A", "E", "F"]
+    ix_trace_op: "DERIVE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.2.8 (p.12), Appendix H ET.GRANT/ET.WITHDRAW/ID.IMPACT (p.471/476)"
+    rule: >
+      空白/溶媒对照组属性（is_control）与数据质量门禁（A–E 争议类 / training_eligible）及用途授权（ET.GRANT.PERMISSION）
+      三者完全正交。合规前提下可安全剥离历史对照资产（HCD/VCG），授权撤回沿 ID.IMPACT 追溯下游快照与报告。
+
+  - id: "MP-15"
+    name: "双版本修订链不覆写与互斥冲突仲裁重放"
+    applies_to: ["A", "E", "F", "G"]
+    ix_trace_op: "DERIVE"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.5.6 (p.30), DQ p.64, Appendix H DQ.AUDIT/HP.FINAL/ID.IMPACT (p.471/475/493)"
+    rule: >
+      源数据出现官方修订版时，新版本独立入库并经 PREV_ID 串联原版，严禁覆盖原件或静默替换已签发报告引用。
+      同条件互斥冲突（如自发/药源标志相反、双版判读冲突）触发 Class C 物理阻断，写入声明式账本 arbitrations.yaml
+      并要求 DQ.AUDIT.OR_PERSON_ID 必填、带时区时间戳留痕，支持重洗 100 次确定性重放。
+
+  - id: "MP-16"
+    name: "未进主表列的无损兜底策略（SD.QUAL vs MD.EXT）"
+    applies_to: ["A", "E", "F", "G"]
+    ix_trace_op: "RETAIN"
+    loss_kind: "EXACT"
+    whitepaper_ref: "v0.10 Ch.7.1-7.2 (p.37-38), Appendix H SD.QUAL (p.456)"
+    rule: >
+      严禁静默丢弃任何未进入专业主表的源列：属于 CDISC 标准补充限定结构（SUPPQUAL）的变量归口 G 域 SD.QUAL
+      （保留 QNAM/QVAL/QLABEL/QORIG/QEVAL）；非标准宽表（如外部毒理/RCT/EHR CSV）未映射进主表的其余专属列，
+      统一声明 unmapped_columns_policy: AUTO_SUPP，按命名空间无损挂入 MD.EXT 扩展槽。
