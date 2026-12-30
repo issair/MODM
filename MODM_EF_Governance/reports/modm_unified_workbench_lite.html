@@ -79,7 +79,7 @@
   .kpi-val { font-size: 22px; font-weight: 800; color: #fff; margin: 2px 0; font-variant-numeric: tabular-nums; }
   .kpi-sub { font-size: 11.5px; color: #94a3b8; }
 
-  /* 4-Tab Nav */
+  /* Top-level 2-Pillar Nav */
   .nav-wrap {
     background: #eef2f7; border-bottom: 1px solid #cbd5e1;
     position: sticky; top: 0; z-index: 50; padding: 10px 0;
@@ -87,31 +87,56 @@
   }
   .nav-inner {
     max-width: 1440px; margin: 0 auto; padding: 0 32px;
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
   }
-  .tab-btn {
+  .pillar-btn {
     border: 1.5px solid #cbd5e1; background: #fff; cursor: pointer;
-    padding: 11px 15px; border-radius: 12px; color: var(--ink-2);
+    padding: 12px 18px; border-radius: 12px; color: var(--ink-2);
     transition: all .16s ease; text-align: left;
-    display: flex; flex-direction: column; gap: 4px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .tab-btn:hover { color: var(--blue); border-color: #93c5fd; background: #f8fbff; transform: translateY(-1px); }
-  .tab-btn.active {
+  .pillar-btn:hover { color: var(--blue); border-color: #93c5fd; background: #f8fbff; transform: translateY(-1px); }
+  .pillar-btn.active {
     background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
     color: #fff; border-color: #1d4ed8;
     box-shadow: 0 6px 16px rgba(37,99,235,0.25);
   }
-  .tab-btn-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .tab-num { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: #f1f5f9; color: #475569; }
-  .tab-btn.active .tab-num { background: rgba(255,255,255,0.22); color: #fff; }
-  .tab-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; background: #eff6ff; color: #1d4ed8; }
-  .tab-btn.active .tab-tag { background: rgba(255,255,255,0.2); color: #fff; }
-  .tab-title { font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pillar-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pillar-title { font-size: 15.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pillar-sub { font-size: 12px; color: var(--muted); }
+  .pillar-btn.active .pillar-sub { color: rgba(255,255,255,0.82); }
+  .pillar-tag {
+    font-size: 11.5px; padding: 4px 11px; border-radius: 999px; font-weight: 700;
+    background: #eff6ff; color: #1d4ed8; white-space: nowrap; flex-shrink: 0;
+  }
+  .pillar-btn.active .pillar-tag { background: rgba(255,255,255,0.2); color: #fff; }
+
+  /* E+F Secondary 3-Tab Subnav */
+  .ef-subnav {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    margin-bottom: 18px; padding: 8px; background: #e2e8f0; border-radius: 14px;
+  }
+  .ef-sub-btn {
+    border: 1.5px solid transparent; background: rgba(255,255,255,0.72); cursor: pointer;
+    padding: 10px 14px; border-radius: 10px; color: var(--ink-2);
+    transition: all .15s ease; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .ef-sub-btn:hover { background: #fff; color: var(--blue); border-color: #93c5fd; }
+  .ef-sub-btn.active {
+    background: #fff; color: var(--blue); border-color: var(--blue);
+    box-shadow: 0 3px 10px rgba(37,99,235,0.14);
+  }
+  .ef-sub-left { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+  .tab-num { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: #f1f5f9; color: #475569; }
+  .ef-sub-btn.active .tab-num { background: #eff6ff; color: var(--blue); }
+  .tab-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .ef-sub-btn.active .tab-tag { background: #eff6ff; color: #1d4ed8; }
 
   /* Layout & Cards */
   .container { max-width: 1440px; margin: 20px auto 56px; padding: 0 32px; }
-  .view-panel { display: none; animation: fadeIn .2s ease; }
-  .view-panel.active { display: block; }
+  .pillar-panel, .view-panel { display: none; animation: fadeIn .2s ease; }
+  .pillar-panel.active, .view-panel.active { display: block; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
   .card {
@@ -399,8 +424,8 @@
   @media (max-width: 1180px) {
     .hero-top { flex-wrap: wrap; }
     .hero-meta { align-items: flex-start; text-align: left; }
-    .kpi-strip, .nav-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .topo-layout, .arb-grid, .rt-grid { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nav-inner, .ef-subnav, .topo-layout, .arb-grid, .rt-grid { grid-template-columns: 1fr; }
     .step-ribbon { grid-template-columns: repeat(5, 1fr); }
     .ae-strip { grid-template-columns: repeat(3, 1fr); }
     .map-grid-head, .map-row { grid-template-columns: 1fr; }
@@ -425,29 +450,66 @@
 
 <nav class="nav-wrap">
   <div class="nav-inner">
-    <button class="tab-btn active" data-tab="t1">
-      <span class="tab-btn-top"><span class="tab-num mono">01</span><span class="tab-tag">6 套真实源</span></span>
-      <span class="tab-title">🌊 治理全景与红线</span>
+    <button class="pillar-btn active" data-pillar="models">
+      <span class="pillar-left">
+        <span class="pillar-title">🧬 五大 AI 模型 × MODM 实体映射</span>
+        <span class="pillar-sub">mRNA / GluTransformer / LNP / NanoPCT / 单细胞扰动（覆盖 A/B/C/D/G 域）</span>
+      </span>
+      <span class="pillar-tag" id="navModelsTag">5 模型 · 77 字段</span>
     </button>
-    <button class="tab-btn" data-tab="t2">
-      <span class="tab-btn-top"><span class="tab-num mono">02</span><span class="tab-tag" id="navModelsTag">5 模型 · 77 字段</span></span>
-      <span class="tab-title">🧬 五大 AI 模型映射</span>
-    </button>
-    <button class="tab-btn" data-tab="t3">
-      <span class="tab-btn-top"><span class="tab-num mono">03</span><span class="tab-tag" id="navEfMapTag">6 库 · 123 字段</span></span>
-      <span class="tab-title">🔍 E+F 全量映射与拓扑</span>
-    </button>
-    <button class="tab-btn" data-tab="t4">
-      <span class="tab-btn-top"><span class="tab-num mono">04</span><span class="tab-tag">仲裁核心 + 回读</span></span>
-      <span class="tab-title">⚖️ 专家仲裁与回读速览</span>
+    <button class="pillar-btn" data-pillar="ef">
+      <span class="pillar-left">
+        <span class="pillar-title">🌊 E+F 双域数据治理工作台</span>
+        <span class="pillar-sub">非临床 E 域 × 临床 F 域全链路清洗 · 全量源列映射 · 专家仲裁与回读验证</span>
+      </span>
+      <span class="pillar-tag" id="navEfPillarTag">6 库 · 210,570 行</span>
     </button>
   </div>
 </nav>
 
 <main class="container">
 
-  <!-- ==================== TAB 1: SANKEY & DQ ==================== -->
-  <section id="t1" class="view-panel active">
+  <!-- ==================== PILLAR 1: FIVE AI MODELS ==================== -->
+  <section id="pillar-models" class="pillar-panel active">
+    <div class="card">
+      <div class="card-hd">
+        <div>
+          <h2>五大 AI 模型输入字段 ⇄ MODM 实体码全量映射</h2>
+          <div class="desc">切换模型或选择「全部模型」全局检索；支持按域/类型筛选与关键词搜索</div>
+        </div>
+        <span class="badge b-blue mono">5 模型 · 77 字段</span>
+      </div>
+      <div class="sub-tabs" id="modelTabs"></div>
+      <div id="modelIntroBanner" class="intro-banner"></div>
+      <div class="controls">
+        <select id="mDomainFilter"><option value="ALL">全部 MODM 域</option></select>
+        <select id="mTypeFilter"><option value="ALL">全部映射类型</option></select>
+        <input id="mSearch" type="text" placeholder="搜索 源字段 / 目标实体 / 说明...">
+        <span id="mCountBadge" class="badge b-slate"></span>
+      </div>
+      <div id="modelStage"></div>
+    </div>
+  </section>
+
+  <!-- ==================== PILLAR 2: E+F GOVERNANCE (3 SUB-TABS) ==================== -->
+  <section id="pillar-ef" class="pillar-panel">
+    <div class="ef-subnav">
+      <button type="button" class="ef-sub-btn active" data-tab="t1">
+        <span class="ef-sub-left"><span class="tab-num mono">01</span>🌊 治理全景与红线</span>
+        <span class="tab-tag">6 套真实源</span>
+      </button>
+      <button type="button" class="ef-sub-btn" data-tab="t3">
+        <span class="ef-sub-left"><span class="tab-num mono">02</span>🔍 E+F 全量映射与拓扑</span>
+        <span class="tab-tag" id="navEfMapTag">6 库 · 123 字段</span>
+      </button>
+      <button type="button" class="ef-sub-btn" data-tab="t4">
+        <span class="ef-sub-left"><span class="tab-num mono">03</span>⚖️ 专家仲裁与回读速览</span>
+        <span class="tab-tag">仲裁核心 + 回读</span>
+      </button>
+    </div>
+
+    <!-- E+F SUB-TAB 1: SANKEY & DQ -->
+    <div id="t1" class="view-panel active">
     <div class="card">
       <div class="card-hd">
         <div>
@@ -505,32 +567,10 @@
       </div>
       <div class="pager-bar" id="dqPagerBar"></div>
     </div>
-  </section>
-
-  <!-- ==================== TAB 2: FIVE AI MODELS ==================== -->
-  <section id="t2" class="view-panel">
-    <div class="card">
-      <div class="card-hd">
-        <div>
-          <h2>五大 AI 模型输入字段 ⇄ MODM 实体码全量映射</h2>
-          <div class="desc">切换模型查看全部输入字段映射；支持按类型/域筛选与关键词检索</div>
-        </div>
-        <span class="badge b-blue mono">5 模型 · 77 字段</span>
-      </div>
-      <div class="sub-tabs" id="modelTabs"></div>
-      <div id="modelIntroBanner" class="intro-banner"></div>
-      <div class="controls">
-        <select id="mDomainFilter"><option value="ALL">全部 MODM 域</option></select>
-        <select id="mTypeFilter"><option value="ALL">全部映射类型</option></select>
-        <input id="mSearch" type="text" placeholder="搜索 源字段 / 目标实体 / 说明...">
-        <span id="mCountBadge" class="badge b-slate"></span>
-      </div>
-      <div id="modelStage"></div>
     </div>
-  </section>
 
-  <!-- ==================== TAB 3: E+F FULL MAPPING & TOPOLOGY ==================== -->
-  <section id="t3" class="view-panel">
+    <!-- E+F SUB-TAB 2: E+F FULL MAPPING & TOPOLOGY -->
+    <div id="t3" class="view-panel">
     <div class="card">
       <div class="card-hd">
         <div>
@@ -568,10 +608,10 @@
         <div class="card" style="position:sticky; top:90px; background:#f8fafc; margin-bottom:0;" id="topoInspector"></div>
       </div>
     </div>
-  </section>
+    </div>
 
-  <!-- ==================== TAB 4: ARBITRATION (HERO) + COMPACT ROUNDTRIP ==================== -->
-  <section id="t4" class="view-panel">
+    <!-- E+F SUB-TAB 3: ARBITRATION (HERO) + COMPACT ROUNDTRIP -->
+    <div id="t4" class="view-panel">
     <div class="sandbox-banner">
       <div id="arbBannerText"></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -628,6 +668,7 @@
       <div class="rt-grid" id="rtCards"></div>
       <div id="rtAttackPreview" style="display:none; margin-top:14px;"></div>
     </div>
+    </div>
   </section>
 
 </main>
@@ -677,24 +718,57 @@ function extractDomainBadges(dstFull) {
   return found.map(d => `<span class="badge ${DOMAIN_BADGE_CLS[d] || 'b-slate'} mono" style="margin-left:5px;">${d} 域</span>`).join('');
 }
 
-// Header & 4 KPIs
+// Header & Dynamic 4 KPIs (synced with active top-level pillar)
 const k = PAYLOAD.kpi;
 document.getElementById('genTime').innerHTML = `${esc(PAYLOAD.spec_version)}<br><span style="color:#64748b;">Built ${esc(PAYLOAD.generated_at)}</span>`;
-document.getElementById('kpiStrip').innerHTML = [
-  { l: 'E+F 纯真实治理规模', v: fmt(k.total_real_records_governed), s: `6 套公开库 · ${fmt(k.total_unique_subjects)} 去标识个体` },
-  { l: '五大 AI 模型实体映射', v: `${k.ai_models_count} 模型 · ${k.ai_models_mapped_fields} 字段`, s: `覆盖 ${(k.ai_models_domains||[]).join(' / ')} 五大域` },
-  { l: 'E+F 全量源列绑定', v: `6 库 · ${k.ef_full_mapped_fields} 字段`, s: '全量直出 · 其余列 AUTO_SUPP 兜底' },
-  { l: 'SEND/SDTM 导出回读', v: `${k.roundtrip_exact_match_pct.toFixed(2)}%`, s: `${fmt(k.roundtrip_total_verified_rows)} 行逐格 0 失真通过` }
-].map(x => `<div class="kpi-card"><div class="kpi-label">${x.l}</div><div class="kpi-val">${x.v}</div><div class="kpi-sub">${x.s}</div></div>`).join('');
+
+function renderHeroKpis(pillar) {
+  const fmSum = (PAYLOAD.five_models && PAYLOAD.five_models.summary) || {};
+  const dqCnt = (PAYLOAD.dq_results || []).length;
+  const arbCnt = ((PAYLOAD.arbitrations && PAYLOAD.arbitrations.decisions) || []).length;
+  const domList = (k.ai_models_domains || []);
+  const cards = pillar === 'models' ? [
+    { l: '接入 AI 模型', v: `${k.ai_models_count} 大模型`, s: 'mRNA / GluTransformer / LNP / NanoPCT / 单细胞扰动' },
+    { l: '全量映射字段', v: `${k.ai_models_mapped_fields} 字段`, s: '100% 锚定 MODM v0.10 实体数据元' },
+    { l: '覆盖 MODM 主题域', v: `${domList.length} 大域`, s: `${domList.join(' / ')} 跨域协同消费` },
+    { l: '命中实体语义类型', v: `${fmSum.used_type_count || 12} 类`, s: '按 MODM 目标实体语义归类' }
+  ] : [
+    { l: 'E+F 纯真实治理规模', v: fmt(k.total_real_records_governed), s: `6 套公开库 · ${fmt(k.total_unique_subjects)} 去标识个体` },
+    { l: 'E+F 全量源列绑定', v: `6 库 · ${k.ef_full_mapped_fields} 字段`, s: '全量直出 · 其余列 AUTO_SUPP 兜底' },
+    { l: 'A–E 红线与仲裁', v: `${dqCnt} 红线 · ${arbCnt} 仲裁`, s: '物理阻断脏数 · 沙盒独立隔离' },
+    { l: 'SEND/SDTM 导出回读', v: `${k.roundtrip_exact_match_pct.toFixed(2)}%`, s: `${fmt(k.roundtrip_total_verified_rows)} 行逐格 0 失真通过` }
+  ];
+  document.getElementById('kpiStrip').innerHTML = cards
+    .map(x => `<div class="kpi-card"><div class="kpi-label">${x.l}</div><div class="kpi-val">${x.v}</div><div class="kpi-sub">${x.s}</div></div>`)
+    .join('');
+}
+renderHeroKpis('models');
 
 document.getElementById('navModelsTag').textContent = `${k.ai_models_count} 模型 · ${k.ai_models_mapped_fields} 字段`;
+document.getElementById('navEfPillarTag').textContent = `6 库 · ${fmt(k.total_real_records_governed)} 行`;
 document.getElementById('navEfMapTag').textContent = `6 库 · ${k.ef_full_mapped_fields} 字段`;
 
-// Main Tab Switching
-document.querySelectorAll('.tab-btn').forEach(btn => {
+// Level-1 Pillar Switching (Five AI Models vs E+F Governance)
+document.querySelectorAll('.pillar-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.pillar-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pillar-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const pillar = btn.dataset.pillar;
+    document.getElementById('pillar-' + pillar).classList.add('active');
+    renderHeroKpis(pillar);
+    if (pillar === 'ef') {
+      const rEl = document.getElementById('arbReasonInput');
+      if (rEl && window._autoGrow) window._autoGrow(rEl);
+    }
+  });
+});
+
+// Level-2 E+F Sub-Tab Switching
+document.querySelectorAll('.ef-sub-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ef-sub-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#pillar-ef .view-panel').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 't4') {
