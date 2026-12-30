@@ -1327,8 +1327,7 @@ function renderEfMapStage() {
     const ex = EF_TABLES[activeEfIdx];
     document.getElementById('efIntroBanner').innerHTML = `
       <h3>${esc(ex.title)} <span class="badge b-teal">${ex.field_count} 条全量源列</span></h3>
-      <div class="intro-meta">${esc(ex.source_type)} ｜ ${fmt(ex.total_rows)} 行 · ${fmt(ex.unique_subjects)} 个体</div>
-      ${ex.note ? `<div class="intro-note">${esc(ex.note)}</div>` : ''}`;
+      <div class="intro-meta">${esc(ex.source_type)} ｜ ${fmt(ex.total_rows)} 行 · ${fmt(ex.unique_subjects)} 个体</div>`;
     allMappings = (ex.mappings || []).map(m => ({ ...m, _dsTag: '' }));
   }
 
