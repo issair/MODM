@@ -1494,7 +1494,7 @@ def run_pipeline() -> dict[str, Any]:
             dclass = "Class B"
             elig = "ELIGIBLE"
         elif not uom:
-            dclass = "Class D"
+            dclass = "Class A"
             elig = "CONDITIONAL"
         else:
             dclass = "PASS"
@@ -1534,7 +1534,7 @@ def run_pipeline() -> dict[str, Any]:
     conn.executemany("INSERT OR IGNORE INTO lb_lab VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", f3_lb_rows)
 
     add_dq("F3_MIMIC_IV_Demo", "F_CLINICAL", "F-R01", "真实 ICU 病历界限符 (>300 / >50) 拆分保真", "Class B", "INFO", f3_qual_cnt, "ELIGIBLE", f"107,727 条检验中识别 {f3_qual_cnt} 条真实界限符，全部保持 STD_NUM=NULL")
-    add_dq("F3_MIMIC_IV_Demo", "F_CLINICAL", "F-R02", "缺失检验单位与参考范围核验", "Class D", "WARN", f3_miss_ref, "CONDITIONAL", f"16,203 条缺单位 valueuom、18,728 条缺参考上下限，需结合 OR.SITE/项目四元组补齐")
+    add_dq("F3_MIMIC_IV_Demo", "F_CLINICAL", "F-R02", "缺失检验单位与参考范围核验", "Class A", "WARN", f3_miss_ref, "CONDITIONAL", f"16,203 条缺单位 valueuom、18,728 条缺参考上下限（置 PARTIAL），需结合 OR.SITE/项目四元组补齐")
     add_dq("F3_MIMIC_IV_Demo", "F_CLINICAL", "F-R06", "检验异常标记严禁自动升格为 AE", "Class A", "INFO", f3_abnormal, "ELIGIBLE", f"40,275 条 flag=abnormal 仅保留在 LB.LAB，严禁无事件报告依据直接计作 AE.EVENT")
 
     dataset_summaries["F3_MIMIC_IV_Demo"] = {

@@ -1,10 +1,12 @@
 # MODM Nonclinical (E-Domain) & Clinical (F-Domain) Data Governance Practice
 
 面向生物医药 **MODM（Model-Oriented Data Model，面向建模的企业级逻辑数据模型，对齐白皮书 v0.10：629 实体 = 476 基本 + 118 制表 + 35 扩展）** 的非临床（E 域）与临床（F 域）双域数据治理实践仓库。  
-包含 **6 套纯真实公开数据集**（压缩归档）、**双层声明式映射契约（16 条通用元规则 `mapping_principles.yaml` + 123 条全量底层字段 `field_mappings.yaml` + `AUTO_SUPP` 兜底）**、**A–E 五类争议分流与声明式裁决账本**、**已清洗成品 SQLite 数据库与建表 SQL**、**SEND / SDTM 导出回读零失真校验**，以及与后端 100% 解耦的**单文件离线透明质检工作台**。
+包含 **6 套纯真实公开数据集**（压缩归档）、**双层声明式映射契约（16 条通用元规则 `mapping_principles.yaml` + 123 条全量底层字段 `field_mappings.yaml` + `AUTO_SUPP` 兜底）**、**A–E 五类争议分流与声明式裁决账本**、**已清洗成品 SQLite 数据库与建表 SQL**、**SEND / SDTM 导出回读零失真校验**，以及基于**三段式解耦**编译的**融合精简版门户网页（五大 AI 模型 77 字段 × E+F 双域治理）**与**完整深度版离线质检工作台**。
 
 > **⚠️ 三种使用方式（请按需选择）**  
-> 1. **零代码直接打开离线质检工作台**：直接下载并用浏览器打开 [`reports/modm_ef_governance_workbench.html`](reports/modm_ef_governance_workbench.html) 即可交互浏览 5 大质检视图；  
+> 1. **零代码直接打开离线质检工作台（两版并行）**：  
+>    - **融合精简版（GitHub Pages `index.html` 默认入口）**：打开 [`reports/modm_unified_workbench_lite.html`](reports/modm_unified_workbench_lite.html)，双层导航整合「五大 AI 模型 × MODM 实体映射（5 模型 / 77 字段）」与「E+F 双域治理（治理全景 / 全量 123 源列映射与拓扑 / 专家仲裁与双域红蓝对抗）」；  
+>    - **完整深度质检版（平行保留）**：打开 [`reports/modm_ef_governance_workbench.html`](reports/modm_ef_governance_workbench.html) 浏览 E+F 完整 5-Tab 详细视图；  
 > 2. **直接查看已清洗好的数据库（免跑代码）**：打开 [`output/prebuilt/modm_ef_schema.sql`](output/prebuilt/modm_ef_schema.sql) 即可浏览全部 20 张表建表 SQL（含 v0.10 附录 H 扩展字段）；解压 [`output/prebuilt/modm_ef_middle_layer.db.zip`](output/prebuilt/modm_ef_middle_layer.db.zip) 即可直接用 SQLite 工具查询 210,570 条治理后记录；  
 > 3. **从原始数据重新跑一遍治理并生成交互网页**：6 套原始数据集已压缩存放在 [`data/archives/`](data/archives/README_请先解压.md)（7 个 `.zip`，合计 21.62 MB），**运行脚本前请务必先执行解压**：
 >    ```bash
@@ -20,7 +22,8 @@
 | **入库纯真实记录** | **210,570 条** | 非临床 E 域 `19,308` 条 + 临床 F 域 `191,262` 条（2 项演练沙盒物理隔离，不计入总数） |
 | **去标识个体主索引** | **30,644 个** | 跨 6 套公开库的实验动物与临床受试者（100 + 6,835 + 3,868 + 306 + 19,435 + 100） |
 | **SEND / SDTM 导出回读** | **62,027 / 62,027（100.00%）** | `E1 MI`（2,447 行）+ `F1 LB`（59,580 行）逐格比对零失真（含 `<40` 界限符与 `NULL` 保护） |
-| **标准中间层与双层映射** | **20 业务表 / 16 条元规则 + 123 条全量源列映射** | SQLite 标准库（`ix_map` 123 行 + `AUTO_SUPP` 兜底 + F1 `PROJECTION_STATE=PARTIAL` 实证核查）+ 零外部依赖离线 HTML 工作台 |
+| **标准中间层与双层映射** | **20 业务表 / 16 条元规则 + 123 条全量源列** | SQLite 标准库（`ix_map` 123 行 + `AUTO_SUPP` 兜底 + F1 `PROJECTION_STATE=PARTIAL` 实证核查） |
+| **融合门户与跨模型映射** | **5 大 AI 模型 / 77 字段（跨 A/B/C/D/G 域）** | 三段式解耦平行融合 `full-mRNA / GluTransformer / LNP / NanoPCT / 单细胞扰动` 至零外链单文件门户网页 |
 
 ---
 
@@ -55,11 +58,14 @@ python scripts/probe_all_6_datasets.py
 # Step B：执行 MODM E+F 双域治理（生成本地 output/modm_ef_middle_layer.db、回读 CSV 与 JSON 载荷）
 python pipeline/run_modm_ef_pipeline.py
 
-# Step C：编译单文件离线交互质检工作台（生成 reports/modm_ef_governance_workbench.html）
+# Step C：同步展示层 JSON 并编译完整深度版工作台（生成 output/workbench_display_payload.json 与 reports/modm_ef_governance_workbench.html）
 python pipeline/build_workbench_html.py
+
+# Step D（可选，已提供展示载荷时可直接运行）：编译融合精简版门户网页（生成 reports/modm_unified_workbench_lite.html）
+python pipeline/build_unified_lite_workbench.py
 ```
 
-运行完成后，直接双击打开 `reports/modm_ef_governance_workbench.html` 即可交互查看 5 大质检视图，并在 `output/modm_ef_middle_layer.db` 查看与预构建版完全一致的数据库文件。
+运行完成后，直接双击打开 `reports/modm_unified_workbench_lite.html`（融合精简门户版）或 `reports/modm_ef_governance_workbench.html`（完整深度 5-Tab 版）即可离线交互查看，并在 `output/modm_ef_middle_layer.db` 查看与预构建版完全一致的数据库文件。
 
 ---
 
@@ -82,28 +88,32 @@ python pipeline/build_workbench_html.py
 
 ```text
 modm-ef-governance/
-├── README.md                              # 本说明文档
-├── requirements.txt                       # Python 依赖清单
-├── .gitignore                             # 忽略解包数据、本地环境与运行临时产物
+├── README.md                                # 本说明文档
+├── index.html                               # GitHub Pages 根入口（自动跳转至融合精简版工作台）
+├── requirements.txt                         # Python 依赖清单
+├── .gitignore                               # 忽略解包数据、本地环境、临时缓存及内部文档
 ├── config/
-│   ├── mapping_principles.yaml            # 通用映射元规则层（16 条，不绑定任何表头名，可供任意 AI 泛化复用）
-│   ├── field_mappings.yaml                # 全量底层具体字段映射层（123 条，覆盖 6 套库实读源列 + AUTO_SUPP 兜底）
-│   └── arbitrations.yaml                  # 专家声明式裁决账本（对齐 v0.10 HP.FINAL/DQ.AUDIT，支持重洗 100 次自动重放）
+│   ├── mapping_principles.yaml              # 通用映射元规则层（16 条，不绑定任何表头名，可供任意 AI 泛化复用）
+│   ├── field_mappings.yaml                  # 全量底层具体字段映射层（123 条，覆盖 6 套库实读源列 + AUTO_SUPP 兜底）
+│   └── arbitrations.yaml                    # 专家声明式裁决账本（对齐 v0.10 HP.FINAL/DQ.AUDIT，支持重洗 100 次自动重放）
 ├── reports/
-│   └── modm_ef_governance_workbench.html  # 单文件纯离线 5-Tab 透明质检工作台（直接用浏览器打开即可交互）
+│   ├── modm_unified_workbench_lite.html     # 融合精简版离线门户（五大 AI 模型 77 字段 × E+F 双域治理，Pages 默认入口）
+│   └── modm_ef_governance_workbench.html    # 完整深度版 E+F 5-Tab 离线质检工作台（平行保留）
 ├── data/
-│   └── archives/                          # 6 套公开数据集精简压缩包（使用前请先解压）
+│   └── archives/                            # 6 套公开数据集精简压缩包（使用前请先解压）
 │       └── README_请先解压.md
 ├── output/
-│   └── prebuilt/                          # 已清洗好的预构建成果（可直接查阅，免跑脚本）
-│       ├── modm_ef_schema.sql             # 20 张核心业务表建表 SQL
-│       └── modm_ef_middle_layer.db.zip    # 已清洗完整的 SQLite 数据库压缩包（解压即用）
+│   └── prebuilt/                            # 已清洗好的预构建成果（可直接查阅，免跑脚本）
+│       ├── modm_ef_schema.sql               # 20 张核心业务表建表 SQL
+│       └── modm_ef_middle_layer.db.zip      # 已清洗完整的 SQLite 数据库压缩包（解压即用）
 ├── scripts/
-│   ├── unpack_datasets.py                 # 一键解压与完整性核验脚本
-│   └── probe_all_6_datasets.py            # 6 套原始数据源探针脚本
+│   ├── unpack_datasets.py                   # 一键解压与完整性核验脚本
+│   └── probe_all_6_datasets.py              # 6 套原始数据源探针脚本
 └── pipeline/
-    ├── run_modm_ef_pipeline.py            # 核心清洗引擎（输出 SQLite、回读 CSV、JSON 载荷）
-    └── build_workbench_html.py            # 前端工作台编译器（100% 解耦，只读 JSON 渲染）
+    ├── run_modm_ef_pipeline.py              # 核心清洗引擎（输出 SQLite、回读 CSV、治理载荷 JSON）
+    ├── build_workbench_html.py              # 完整版工作台编译器（只读 DB 同步展示载荷 JSON 并渲染 HTML）
+    ├── extract_five_models.py               # 同事五大 AI 模型映射 HTML 只读数据提取脚本
+    └── build_unified_lite_workbench.py      # 融合精简版门户编译器（聚合展示 JSON 生成单文件离线 HTML）
 ```
 
 
