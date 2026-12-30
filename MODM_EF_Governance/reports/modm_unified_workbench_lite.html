@@ -901,9 +901,11 @@ function initFiveModels() {
 
 function renderModelTabs() {
   const wrap = document.getElementById('modelTabs');
-  wrap.innerHTML = FM_TABLES.map((t, i) =>
-    `<button type="button" class="sub-tab ${i===activeModelIdx?'active':''}" data-idx="${i}">${esc(t.badge)} <span class="cnt">${t.field_count}</span></button>`
-  ).join('');
+  const totalCnt = FM.summary.total_mappings || 0;
+  wrap.innerHTML = `<button type="button" class="sub-tab ${activeModelIdx===-1?'active':''}" data-idx="-1">🌐 全部模型 <span class="cnt">${totalCnt}</span></button>` +
+    FM_TABLES.map((t, i) =>
+      `<button type="button" class="sub-tab ${i===activeModelIdx?'active':''}" data-idx="${i}">${esc(t.badge)} <span class="cnt">${t.field_count}</span></button>`
+    ).join('');
   wrap.querySelectorAll('.sub-tab').forEach(b => b.addEventListener('click', () => {
     activeModelIdx = Number(b.dataset.idx);
     renderModelTabs();
@@ -912,23 +914,37 @@ function renderModelTabs() {
 }
 
 function renderModelStage() {
-  const ex = FM_TABLES[activeModelIdx];
-  document.getElementById('modelIntroBanner').innerHTML = `
-    <h3>${esc(ex.title)} <span class="badge b-blue">${ex.field_count} 字段</span></h3>
-    <div class="intro-meta mono">${esc(ex.composite_path)} ｜ 覆盖域：${esc((ex.domains||[]).join(' / '))}</div>
-    <div class="intro-note">${esc(ex.note)}</div>`;
+  const isAll = activeModelIdx === -1;
+  let allMappings = [];
+  if (isAll) {
+    const doms = Object.keys(FM.summary.domain_counts || {});
+    document.getElementById('modelIntroBanner').innerHTML = `
+      <h3>全部 5 大 AI 模型字段 × MODM 实体码全局检索 <span class="badge b-blue">${FM.summary.total_mappings} 字段</span></h3>
+      <div class="intro-meta mono">跨模型统一检索 ｜ 覆盖域：${esc(doms.join(' / '))}</div>
+      <div class="intro-note">支持跨 5 个模型全局搜索同名字段（如 SMILES、protein_id、count），每行左侧自动标注所属模型。</div>`;
+    FM_TABLES.forEach(t => {
+      (t.mappings || []).forEach(m => allMappings.push({ ...m, _modelBadge: t.badge }));
+    });
+  } else {
+    const ex = FM_TABLES[activeModelIdx];
+    document.getElementById('modelIntroBanner').innerHTML = `
+      <h3>${esc(ex.title)} <span class="badge b-blue">${ex.field_count} 字段</span></h3>
+      <div class="intro-meta mono">${esc(ex.composite_path)} ｜ 覆盖域：${esc((ex.domains||[]).join(' / '))}</div>
+      <div class="intro-note">${esc(ex.note)}</div>`;
+    allMappings = (ex.mappings || []).map(m => ({ ...m, _modelBadge: '' }));
+  }
 
   const dF = document.getElementById('mDomainFilter').value;
   const tF = document.getElementById('mTypeFilter').value;
   const q = document.getElementById('mSearch').value.trim().toLowerCase();
 
-  const rows = (ex.mappings || []).filter(m => {
+  const rows = allMappings.filter(m => {
     if (dF !== 'ALL' && m.domain !== dF) return false;
     if (tF !== 'ALL' && m.type !== tF) return false;
-    if (q && !(`${m.src_col} ${m.src_val} ${m.dst_col} ${m.dst_val} ${m.detail}`).toLowerCase().includes(q)) return false;
+    if (q && !(`${m._modelBadge} ${m.src_col} ${m.src_val} ${m.dst_col} ${m.dst_val} ${m.detail}`).toLowerCase().includes(q)) return false;
     return true;
   });
-  document.getElementById('mCountBadge').textContent = `显示 ${rows.length} / ${ex.field_count} 条`;
+  document.getElementById('mCountBadge').textContent = `显示 ${rows.length} / ${allMappings.length} 条`;
 
   const stage = document.getElementById('modelStage');
   if (!rows.length) {
@@ -948,7 +964,7 @@ function renderModelStage() {
         return `<div class="map-item">
           <div class="map-row">
             <div class="map-node">
-              <div class="k mono">${esc(m.src_col)}</div>
+              <div class="k mono">${m._modelBadge ? `<span class="badge b-purple" style="margin-right:6px;">${esc(m._modelBadge)}</span>` : ''}${esc(m.src_col)}</div>
               <div class="v mono">${esc(m.src_val)}</div>
             </div>
             <div class="map-conn">
@@ -996,9 +1012,11 @@ function initEfMappings() {
 
 function renderEfMapTabs() {
   const wrap = document.getElementById('efMapTabs');
-  wrap.innerHTML = EF_TABLES.map((t, i) =>
-    `<button type="button" class="sub-tab ${i===activeEfIdx?'active':''}" data-idx="${i}">${esc(t.badge)} <span class="cnt">${t.field_count} 列</span></button>`
-  ).join('');
+  const totalCols = EF_TABLES.reduce((s, t) => s + (t.field_count || 0), 0);
+  wrap.innerHTML = `<button type="button" class="sub-tab ${activeEfIdx===-1?'active':''}" data-idx="-1">🌐 全部 6 库 <span class="cnt">${totalCols} 列</span></button>` +
+    EF_TABLES.map((t, i) =>
+      `<button type="button" class="sub-tab ${i===activeEfIdx?'active':''}" data-idx="${i}">${esc(t.badge)} <span class="cnt">${t.field_count} 列</span></button>`
+    ).join('');
   wrap.querySelectorAll('.sub-tab').forEach(b => b.addEventListener('click', () => {
     activeEfIdx = Number(b.dataset.idx);
     renderEfMapTabs();
@@ -1007,20 +1025,34 @@ function renderEfMapTabs() {
 }
 
 function renderEfMapStage() {
-  const ex = EF_TABLES[activeEfIdx];
-  document.getElementById('efIntroBanner').innerHTML = `
-    <h3>${esc(ex.title)} <span class="badge b-teal">${ex.field_count} 条全量源列</span></h3>
-    <div class="intro-meta">${esc(ex.source_type)} ｜ ${fmt(ex.total_rows)} 行 · ${fmt(ex.unique_subjects)} 个体</div>
-    ${ex.note ? `<div class="intro-note">${esc(ex.note)}</div>` : ''}`;
+  const isAll = activeEfIdx === -1;
+  let allMappings = [];
+  if (isAll) {
+    const totalCols = EF_TABLES.reduce((s, t) => s + (t.field_count || 0), 0);
+    document.getElementById('efIntroBanner').innerHTML = `
+      <h3>E+F 全部 6 套真实公开库源列全局检索 <span class="badge b-teal">${totalCols} 条全量源列</span></h3>
+      <div class="intro-meta">非临床 E 域（E1/E2/E3）× 临床 F 域（F1/F2/F3）｜ 跨库检索同名字段与红线守卫</div>`;
+    EF_TABLES.forEach(t => {
+      const dsTag = t.dataset_id.split('_')[0];
+      (t.mappings || []).forEach(m => allMappings.push({ ...m, _dsTag: dsTag }));
+    });
+  } else {
+    const ex = EF_TABLES[activeEfIdx];
+    document.getElementById('efIntroBanner').innerHTML = `
+      <h3>${esc(ex.title)} <span class="badge b-teal">${ex.field_count} 条全量源列</span></h3>
+      <div class="intro-meta">${esc(ex.source_type)} ｜ ${fmt(ex.total_rows)} 行 · ${fmt(ex.unique_subjects)} 个体</div>
+      ${ex.note ? `<div class="intro-note">${esc(ex.note)}</div>` : ''}`;
+    allMappings = (ex.mappings || []).map(m => ({ ...m, _dsTag: '' }));
+  }
 
   const opF = document.getElementById('efOpFilter').value;
   const q = document.getElementById('efSearch').value.trim().toLowerCase();
-  const rows = (ex.mappings || []).filter(m => {
+  const rows = allMappings.filter(m => {
     if (opF !== 'ALL' && m.op !== opF) return false;
-    if (q && !(`${m.src_col} ${m.src_val} ${m.dst_col} ${m.dst_val} ${m.detail}`).toLowerCase().includes(q)) return false;
+    if (q && !(`${m._dsTag} ${m.src_col} ${m.src_val} ${m.dst_col} ${m.dst_val} ${m.detail}`).toLowerCase().includes(q)) return false;
     return true;
   });
-  document.getElementById('efCountBadge').textContent = `显示 ${rows.length} / ${ex.field_count} 列`;
+  document.getElementById('efCountBadge').textContent = `显示 ${rows.length} / ${allMappings.length} 列`;
 
   const stage = document.getElementById('efMapStage');
   if (!rows.length) {
@@ -1041,7 +1073,7 @@ function renderEfMapStage() {
         return `<div class="map-item">
           <div class="map-row">
             <div class="map-node">
-              <div class="k mono">${m.seq} · ${esc(m.src_col)}</div>
+              <div class="k mono">${m._dsTag ? `<span class="badge ${m._dsTag.startsWith('E')?'b-teal':'b-purple'} mono" style="margin-right:6px;">${esc(m._dsTag)}</span>` : ''}${m.seq} · ${esc(m.src_col)}</div>
               ${m.src_val ? `<div class="v mono" style="color:var(--teal);">样例：${esc(m.src_val)}</div>` : `<div class="v">${esc(m.detail)}</div>`}
             </div>
             <div class="map-conn">
