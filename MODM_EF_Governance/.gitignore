@@ -11,6 +11,7 @@ __pycache__/
 ppt_汇报/
 reports/*
 !reports/modm_ef_governance_workbench.html
+!reports/modm_unified_workbench_lite.html
 
 # Unpacked datasets (run `python scripts/unpack_datasets.py` to generate locally)
 data/raw/
@@ -19,6 +20,8 @@ data/extracted/
 # Generated runtime artifacts (output/prebuilt/ IS tracked for direct DB inspection)
 output/*.db
 output/*.db-journal
+output/*.db-wal
+output/*.db-shm
 output/*.json
 output/*.md
 output/roundtrip/
