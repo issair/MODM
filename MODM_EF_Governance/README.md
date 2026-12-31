@@ -4,9 +4,10 @@
 包含 **6 套纯真实公开数据集**（压缩归档）、**双层声明式映射契约（16 条通用元规则 `mapping_principles.yaml` + 123 条全量底层字段 `field_mappings.yaml` + `AUTO_SUPP` 兜底）**、**A–E 五类争议分流与声明式裁决账本**、**已清洗成品 SQLite 数据库与建表 SQL**、**SEND / SDTM 导出回读零失真校验**，以及基于**三段式解耦**编译的**融合精简版门户网页（五大 AI 模型 77 字段 × E+F 双域治理）**与**完整深度版离线质检工作台**。
 
 > **⚠️ 三种使用方式（请按需选择）**  
-> 1. **零代码直接打开离线质检工作台（两版并行）**：  
->    - **融合精简版（GitHub Pages `index.html` 默认入口）**：打开 [`reports/modm_unified_workbench_lite.html`](reports/modm_unified_workbench_lite.html)，双层导航整合「五大 AI 模型 × MODM 实体映射（5 模型 / 77 字段）」与「E+F 双域治理（治理全景 / 全量 123 源列映射与拓扑 / 专家仲裁与双域红蓝对抗）」；  
->    - **完整深度质检版（平行保留）**：打开 [`reports/modm_ef_governance_workbench.html`](reports/modm_ef_governance_workbench.html) 浏览 E+F 完整 5-Tab 详细视图；  
+> 1. **零代码直接打开离线质检工作台（三版并行）**：  
+>    - **第三版统一契约极简版（推荐新维护入口）**：打开 [`unified_workbench_v3/modm_unified_workbench_v3.html`](unified_workbench_v3/modm_unified_workbench_v3.html)（独立目录归集，统一采用白皮书 `A.IX.TRACE` 动作契约，含跨主题域堆叠桑基图、6 库总览与全量字段映射，详见 [`unified_workbench_v3/README.md`](unified_workbench_v3/README.md)）；  
+>    - **第二版融合精简版（GitHub Pages `index.html` 当前入口）**：打开 [`reports/modm_unified_workbench_lite.html`](reports/modm_unified_workbench_lite.html)；  
+>    - **第一版完整深度质检版（平行保留）**：打开 [`reports/modm_ef_governance_workbench.html`](reports/modm_ef_governance_workbench.html) 浏览 E+F 完整 5-Tab 详细视图；  
 > 2. **直接查看已清洗好的数据库（免跑代码）**：打开 [`output/prebuilt/modm_ef_schema.sql`](output/prebuilt/modm_ef_schema.sql) 即可浏览全部 20 张表建表 SQL（含 v0.10 附录 H 扩展字段）；解压 [`output/prebuilt/modm_ef_middle_layer.db.zip`](output/prebuilt/modm_ef_middle_layer.db.zip) 即可直接用 SQLite 工具查询 210,570 条治理后记录；  
 > 3. **从原始数据重新跑一遍治理并生成交互网页**：6 套原始数据集已压缩存放在 [`data/archives/`](data/archives/README_请先解压.md)（7 个 `.zip`，合计 21.62 MB），**运行脚本前请务必先执行解压**：
 >    ```bash
@@ -109,11 +110,16 @@ modm-ef-governance/
 ├── scripts/
 │   ├── unpack_datasets.py                   # 一键解压与完整性核验脚本
 │   └── probe_all_6_datasets.py              # 6 套原始数据源探针脚本
-└── pipeline/
-    ├── run_modm_ef_pipeline.py              # 核心清洗引擎（输出 SQLite、回读 CSV、治理载荷 JSON）
-    ├── build_workbench_html.py              # 完整版工作台编译器（只读 DB 同步展示载荷 JSON 并渲染 HTML）
-    ├── extract_five_models.py               # 同事五大 AI 模型映射 HTML 只读数据提取脚本
-    └── build_unified_lite_workbench.py      # 融合精简版门户编译器（聚合展示 JSON 生成单文件离线 HTML）
+├── pipeline/
+│   ├── run_modm_ef_pipeline.py              # 核心清洗引擎（输出 SQLite、回读 CSV、治理载荷 JSON）
+│   ├── build_workbench_html.py              # 第一版完整工作台编译器
+│   ├── extract_five_models.py               # 第二版同事五大 AI 模型数据提取脚本
+│   └── build_unified_lite_workbench.py      # 第二版融合精简门户编译器
+└── unified_workbench_v3/                    # 第三版（v3.0）统一契约工作台独立目录（易维护 + 跨团队白皮书数据契约）
+    ├── README.md                            # v3 说明与跨团队治理产物提取契约（可直接提供给同事或其 AI）
+    ├── extract_five_models.py               # 过渡期契约适配脚本（待算法侧直接导出治理 JSON 后可替代）
+    ├── build_v3_workbench.py                # v3 独立编译器（跨主题域堆叠桑基图 + 统一全量映射）
+    └── modm_unified_workbench_v3.html       # v3 单文件离线 HTML 成品
 ```
 
 
